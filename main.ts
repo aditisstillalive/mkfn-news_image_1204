@@ -13,10 +13,12 @@ const image = readFileSync(new URL('./entry.png', import.meta.url));
 const report = checkImage(image);
 for (const p of report.problems) console.error(`entry.png: ${p}`);
 
-// Copied whatever the check says: the gate, not this program, decides; the report is for a local run.
+// Copied whatever the check says, so the gate still sees the bytes; a failed check then ends the run with exit code 1
+// so a local run or CI stops on it.
 writeFileSync(join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png'), image);
 console.log(`wrote entry.png: ${report.kind} ${report.width}x${report.height}, ${image.length} bytes` +
   (report.problems.length ? `, ${report.problems.length} problem(s)` : ', gate checks pass'));
+if (report.problems.length) process.exitCode = 1;
 
 interface Report { kind: 'PNG' | 'JPEG' | 'unknown'; width: number; height: number; problems: string[] }
 

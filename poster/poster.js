@@ -63,6 +63,7 @@
     let k = size;
     font(k, weight, family);
     while (c.measureText(s).width > w && k > min) { k -= 0.5; font(k, weight, family); }
+    if (c.measureText(s).width > w) window.OVERFLOW = (window.OVERFLOW || []).concat('shrink: ' + s.slice(0, 40));
     return k;
   }
 
@@ -346,8 +347,11 @@
   A.rect(c, M, y, W - 2 * M, bh, CARD);
   c.strokeStyle = '#d8d1c2'; c.lineWidth = 1; c.strokeRect(M + 0.5, y + 0.5, W - 2 * M - 1, bh - 1);
   font(12, 'bold', SERIF); text('WHERE IT HAPPENED', M + 7, y + 13, RED);
-  font(8.5, 'normal', SANS); text(`pins 1–${D.stories.length}`, M + 212, y + 13, MUTED, 'right');
-  map(M + 6, y + 18, 206, bh - 24, D.stories);
+  // only stories with a place get a pin (a market-wide story such as bitcoin has none)
+  const pinned = D.stories.filter((s) => s.lat != null && s.lon != null);
+  font(8.5, 'normal', SANS);
+  text(`${pinned.length} pins`, M + 212, y + 13, MUTED, 'right');
+  map(M + 6, y + 18, 206, bh - 24, pinned);
   alsoList(M + 224, y + 2, W - 2 * M - 232, bh - 4);
   y += bh + 4;
   y = dateCheck(y);

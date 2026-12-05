@@ -9,23 +9,26 @@ window.SCENES = (() => {
   };
 
   return {
-    // 1 — falling Nasdaq line over a trading-floor board, Nvidia chip cracked
-    aiSelloff(c, x, y, w, h) {
+    // 1 — close-to-close Nasdaq line (two real points from data.js, no invented intraday path), cracked chip, ticker
+    aiSelloff(c, x, y, w, h, s) {
+      const f = s.fig;
       A.rect(c, x, y, w, h, '#0e1a2b');
       for (let i = 0; i < 6; i++) A.line(c, x, y + 12 + i * 16, x + w, y + 12 + i * 16, '#1c2c44', 1);
-      const vals = [24773, 24790, 24700, 24620, 24660, 24510, 24420, 24470, 24330, 24260, 24300, 24210, 24186];
-      A.lineChart(c, x + 14, y + 16, w * 0.62, h - 34, vals, '#ff4d4d', 2.6, 'rgba(255,77,77,0.16)');
-      label(c, 'NASDAQ, FRIDAY', x + 32, y + 14, 9, '#9fb3cc', 'left');
-      label(c, 'open 24,773', x + 32, y + 26, 9, '#cfd9e6', 'left', 'normal');
-      label(c, '24,186.78', x + w * 0.62 + 12, y + h - 22, 10, '#ff8080', 'right');
-      A.chip(c, x + w * 0.82, y + h * 0.42, 17, '#3a4655');
-      A.line(c, x + w * 0.82 - 8, y + h * 0.42 - 18, x + w * 0.82 + 3, y + h * 0.42 + 2, '#ff4d4d', 2.5);
-      A.line(c, x + w * 0.82 + 3, y + h * 0.42 + 2, x + w * 0.82 - 2, y + h * 0.42 + 19, '#ff4d4d', 2.5);
-      label(c, 'NVDA −7.8%', x + w * 0.82, y + h * 0.42 + 38, 11, '#ff8080');
-      A.arrow(c, x + w * 0.67, y + 18, x + w * 0.67, y + 52, '#ff4d4d', 4, 11);
-      // ticker strip
+      const x0 = x + 34, x1 = x + w * 0.62, y0 = y + 36, y1 = y + h - 24;
+      A.poly(c, [[x0, y0], [x1, y1], [x1, y + h - 14], [x0, y + h - 14]], 'rgba(255,77,77,0.16)');
+      A.line(c, x0, y0, x1, y1, '#ff4d4d', 2.6);
+      A.circle(c, x0, y0, 3, '#cfd9e6'); A.circle(c, x1, y1, 3.5, '#ff4d4d');
+      label(c, 'NASDAQ', x + 32, y + 14, 9, '#9fb3cc', 'left');
+      label(c, f.fromLabel, x + 32, y + 27, 9, '#cfd9e6', 'left', 'normal');
+      label(c, f.toLabel, x1 - 4, y1 - 20, 9.5, '#ff8080', 'right');
+      const cx = x + w * 0.82, cy = y + h * 0.36;
+      A.chip(c, cx, cy, 17, '#3a4655');
+      A.line(c, cx - 8, cy - 18, cx + 3, cy + 2, '#ff4d4d', 2.5);
+      A.line(c, cx + 3, cy + 2, cx - 2, cy + 19, '#ff4d4d', 2.5);
+      label(c, f.chip, cx, cy + 34, 11, '#ff8080');
+      // ticker strip, kept left of the tag
       A.rect(c, x, y + h - 14, w, 14, '#08111d');
-      label(c, 'S&P 500 7,297.07 −1.47%   DOW 50,760.79 −0.77%   AMD −8.0%   ARM −10.2%', x + 6, y + h - 4, 8.5, '#ff9a9a', 'left');
+      label(c, f.ticker, x + 6, y + h - 4, 8, '#ff9a9a', 'left');
     },
 
     // 2 — fenced research compound under a smoke column, radiation sign marked "no release"
@@ -80,10 +83,10 @@ window.SCENES = (() => {
     },
 
     // 4 — payroll bars, the last one just below zero
-    jobs(c, x, y, w, h) {
+    jobs(c, x, y, w, h, s) {
       A.rect(c, x, y, w, h, '#f4f1ea');
-      // revised Sep and Oct, first print for Nov (thousands); bars kept left of the tag
-      const v = [3, 144, -6], names = ['SEP', 'OCT', 'NOV'];
+      // payroll change in thousands from data.js; bars kept left of the tag
+      const v = s.fig.bars.map((b) => b[1]), names = s.fig.bars.map((b) => b[0]);
       const base = y + h * 0.72, sc = (h * 0.42) / 150, x0 = x + 30, span = w * 0.62 - 30;
       A.line(c, x + 24, base, x0 + span, base, '#444', 1);
       v.forEach((val, i) => {
@@ -94,7 +97,7 @@ window.SCENES = (() => {
         label(c, (val > 0 ? '+' : '') + val + 'k', bx + bw / 2, base - bh - 3, 9, val < 0 ? '#c8102e' : '#333');
       });
       label(c, 'PAYROLLS', x + w - 8, y + 16, 9, '#444', 'right');
-      label(c, 'jobless 4.0%', x + w - 8, y + 28, 9, '#444', 'right', 'normal');
+      label(c, s.fig.note, x + w - 8, y + 28, 9, '#444', 'right', 'normal');
     },
 
     // 5 — Kyiv at night: missile streaks, a hit block
@@ -156,10 +159,11 @@ window.SCENES = (() => {
     // 9 — rupee coins climbing to 6%
     rbi(c, x, y, w, h) {
       A.rect(c, x, y, w, h, '#eaf1ec');
-      for (let i = 0; i < 4; i++) A.rect(c, x + 14 + i * 26, y + h - 12 - i * 12, 26, 12 + i * 12, '#c7d9cc');
-      for (let i = 0; i < 4; i++) A.coins(c, x + 27 + i * 26, y + h - 16 - i * 12, 2, 8, '#d4a62a');
-      label(c, '₹', x + 105, y + h - 46, 14, '#5b3a00');
-      A.arrow(c, x + 20, y + h * 0.35, x + w * 0.62, y + 12, '#1d7a46', 3, 9);
+      // three steps of coins on the left, the new rate on the right, nothing under the tag
+      for (let i = 0; i < 3; i++) A.rect(c, x + 12 + i * 22, y + h - 12 - i * 12, 22, 12 + i * 12, '#c7d9cc');
+      for (let i = 0; i < 3; i++) A.coins(c, x + 23 + i * 22, y + h - 16 - i * 12, 2, 7, '#d4a62a');
+      label(c, '₹', x + 67, y + h - 50, 14, '#5b3a00');
+      A.arrow(c, x + 30, y + 30, x + 78, y + 10, '#1d7a46', 3, 9);
       label(c, '6.0%', x + w - 10, y + 32, 26, '#1d7a46', 'right');
       label(c, 'was 5.5%', x + w - 10, y + 46, 9, '#555', 'right', 'normal');
     },
@@ -167,13 +171,14 @@ window.SCENES = (() => {
     // 10 — gavel, drone and the reduced sentence
     yoon(c, x, y, w, h) {
       A.rect(c, x, y, w, h, '#efe9f3');
-      A.columns(c, x + 10, y + 8, 58, h - 14, '#d8cfe0', '#a998b8');
-      A.drone(c, x + w * 0.5, y + h * 0.62, 7, '#5e6772');
-      A.gavel(c, x + w * 0.5, y + h * 0.3, 9, '#7b4a2a');
-      label(c, '30', x + w - 56, y + 34, 22, '#888');
-      A.line(c, x + w - 70, y + 30, x + w - 42, y + 20, '#c8102e', 3);
-      label(c, '23', x + w - 20, y + 34, 24, '#c8102e');
-      label(c, 'YEARS', x + w - 38, y + 46, 8.5, '#555');
+      // court, gavel and drone in the left half; the sentence change alone on the right
+      A.columns(c, x + 24, y + 8, 40, h - 14, '#d8cfe0', '#a998b8');
+      A.gavel(c, x + 70, y + h * 0.42, 6, '#7b4a2a');
+      A.drone(c, x + 62, y + h * 0.78, 5, '#5e6772');
+      label(c, '30', x + w - 50, y + 34, 22, '#888');
+      A.line(c, x + w - 64, y + 30, x + w - 36, y + 20, '#c8102e', 3);
+      label(c, '23', x + w - 17, y + 34, 24, '#c8102e');
+      label(c, 'YEARS', x + w - 33, y + 47, 8.5, '#555');
     },
 
     // 11 — "classified" folder, gavel and cell bars
