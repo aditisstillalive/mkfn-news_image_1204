@@ -9,38 +9,77 @@ import { join } from 'node:path';
 const MAX_BYTES = 1048576;
 const MAX_SIDE = 1024;
 
-const png = readFileSync(new URL('./entry.png', import.meta.url));
-const problems = checkPng(png);
-for (const p of problems) console.error(`entry.png: ${p}`);
+const image = readFileSync(new URL('./entry.png', import.meta.url));
+const report = checkImage(image);
+for (const p of report.problems) console.error(`entry.png: ${p}`);
 
-writeFileSync(join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png'), png);
-console.log(`wrote entry.png (${png.length} bytes)${problems.length ? `, ${problems.length} problem(s)` : ', gate checks pass'}`);
+// Copied whatever the check says: the gate, not this program, decides; the report is for a local run.
+writeFileSync(join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png'), image);
+console.log(`wrote entry.png: ${report.kind} ${report.width}x${report.height}, ${image.length} bytes` +
+  (report.problems.length ? `, ${report.problems.length} problem(s)` : ', gate checks pass'));
 
-/** Every way `b` breaks the gate's PNG rules; empty when it is a whole PNG within the limits. */
-function checkPng(b: Buffer): string[] {
-  const out: string[] = [];
+interface Report { kind: 'PNG' | 'JPEG' | 'unknown'; width: number; height: number; problems: string[] }
+
+/** The gate's rules, told apart by the first bytes as the gate does: a whole PNG or a whole JPEG within the limits. */
+function checkImage(b: Buffer): Report {
+  const r: Report = b[0] === 0x89 ? checkPng(b) : b[0] === 0xff && b[1] === 0xd8 ? checkJpeg(b)
+    : { kind: 'unknown', width: 0, height: 0, problems: ['neither a PNG nor a JPEG signature'] };
+  if (b.length > MAX_BYTES) r.problems.push(`${b.length} bytes, over ${MAX_BYTES}`);
+  if (r.kind !== 'unknown' && (r.width < 1 || r.height < 1 || r.width > MAX_SIDE || r.height > MAX_SIDE))
+    r.problems.push(`${r.width}x${r.height} pixels, limit ${MAX_SIDE}x${MAX_SIDE}`);
+  return r;
+}
+
+/** PNG: signature, IHDR first (13 bytes, valid depth/colour pair), every chunk inside the file with a good CRC, IDAT, IEND. */
+function checkPng(b: Buffer): Report {
+  const r: Report = { kind: 'PNG', width: 0, height: 0, problems: [] };
   const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (b.length > MAX_BYTES) out.push(`${b.length} bytes, over ${MAX_BYTES}`);
-  if (!sig.every((v, i) => b[i] === v)) return [...out, 'no PNG signature'];
-  let at = 8;
-  let sawEnd = false;
-  let first = true;
+  if (!sig.every((v, i) => b[i] === v)) { r.problems.push('broken PNG signature'); return r; }
+  const depths: Record<number, number[]> = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+  let at = 8, sawEnd = false, sawData = false, first = true;
   while (at + 12 <= b.length) {
     const len = b.readUInt32BE(at);
     const type = b.toString('latin1', at + 4, at + 8);
-    if (at + 12 + len > b.length) { out.push(`chunk ${type} runs past the end of the file`); break; }
-    if (first && type !== 'IHDR') out.push('first chunk is not IHDR');
+    if (at + 12 + len > b.length) { r.problems.push(`chunk ${type} runs past the end of the file`); break; }
+    if (first && type !== 'IHDR') r.problems.push('first chunk is not IHDR');
     if (type === 'IHDR') {
-      const w = b.readUInt32BE(at + 8), h = b.readUInt32BE(at + 12);
-      if (w < 1 || h < 1 || w > MAX_SIDE || h > MAX_SIDE) out.push(`${w}x${h} pixels, limit ${MAX_SIDE}x${MAX_SIDE}`);
+      r.width = b.readUInt32BE(at + 8); r.height = b.readUInt32BE(at + 12);
+      const depth = b[at + 16]!, colour = b[at + 17]!;
+      if (len !== 13) r.problems.push(`IHDR is ${len} bytes, not 13`);
+      if (!depths[colour]?.includes(depth)) r.problems.push(`IHDR bit depth ${depth} with colour type ${colour} is not allowed`);
     }
-    if (crc32(b.subarray(at + 4, at + 8 + len)) !== b.readUInt32BE(at + 8 + len)) out.push(`bad CRC on chunk ${type}`);
+    if (type === 'IDAT') sawData = true;
+    if (crc32(b.subarray(at + 4, at + 8 + len)) !== b.readUInt32BE(at + 8 + len)) r.problems.push(`bad CRC on chunk ${type}`);
     first = false;
     at += 12 + len;
     if (type === 'IEND') { sawEnd = true; break; }
   }
-  if (!sawEnd) out.push('no IEND chunk');
-  return out;
+  if (!sawData) r.problems.push('no IDAT (image data) chunk');
+  if (!sawEnd) r.problems.push('no IEND chunk');
+  return r;
+}
+
+/** JPEG: segments walked from SOI; size from the first frame header; entropy data scanned through to the EOI marker. */
+function checkJpeg(b: Buffer): Report {
+  const r: Report = { kind: 'JPEG', width: 0, height: 0, problems: [] };
+  let at = 2;
+  while (at + 2 <= b.length) {
+    if (b[at] !== 0xff) { r.problems.push(`no marker at byte ${at}`); return r; }
+    const m = b[at + 1]!;
+    if (m === 0xd9) return r; // EOI: whole file
+    if (m === 0xff || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { at += m === 0xff ? 1 : 2; continue; }
+    if (at + 4 > b.length) break;
+    const len = b.readUInt16BE(at + 2);
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc && !r.width) {
+      r.height = b.readUInt16BE(at + 5); r.width = b.readUInt16BE(at + 7);
+    }
+    at += 2 + len;
+    if (m === 0xda) { // scan data: skip to the next marker that is not a stuffed 0x00 or a restart
+      while (at + 1 < b.length && !(b[at] === 0xff && b[at + 1] !== 0x00 && !(b[at + 1]! >= 0xd0 && b[at + 1]! <= 0xd7))) at++;
+    }
+  }
+  r.problems.push('no EOI end marker');
+  return r;
 }
 
 /** CRC-32 (ISO-HDLC), the checksum PNG puts after every chunk. */

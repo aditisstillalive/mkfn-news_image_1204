@@ -254,7 +254,8 @@
     hd.lines.forEach((l) => { font(hd.size, 'bold', SERIF); text(l, x + 7, ty, INK); ty += hd.size + 0.5; });
     ty += 1;
     font(9, 'normal', SANS);
-    wrap(s.sub, w - 14, 4).forEach((l) => { text(l, x + 7, ty, '#33363d'); ty += 11; });
+    const room = Math.max(1, Math.floor((y + h - 20 - ty) / 11) + 1);
+    wrap(s.sub, w - 14, room).forEach((l) => { text(l, x + 7, ty, '#33363d'); ty += 11; });
     sourceRow(s, x + 7, y + h - 7, w - 14, 7.2);
   }
 

@@ -130,10 +130,15 @@ window.SCENES = (() => {
       A.sky(c, x, y, w, h, '#b9cfe0', '#e6eef3');
       A.waves(c, x, y + h * 0.45, w, '#3c79a3', 3);
       A.waves(c, x, y + h * 0.62, w, '#2f6890', 2.5);
-      c.save(); c.translate(x + w * 0.45, y + h * 0.55); c.rotate(Math.PI + 0.2);
-      A.poly(c, [[-34, -4], [34, -4], [26, 10], [-26, 10]], '#7a4b2a');
+      // overturned wooden boat, keel up, with a rescue boat and life jackets
+      c.save(); c.translate(x + w * 0.4, y + h * 0.5); c.rotate(0.12);
+      A.poly(c, [[-36, 4], [36, 4], [28, -9], [-28, -9]], '#7a4b2a');
+      A.rect(c, -30, -10, 60, 3, '#5a3418');
       c.restore();
-      [[0.18, 0.66], [0.72, 0.7], [0.84, 0.56], [0.28, 0.82]].forEach(([fx, fy]) => A.rrect(c, x + w * fx, y + h * fy, 9, 7, 2, '#ff7a1a'));
+      A.ship(c, x + w * 0.8, y + h * 0.46, 6, '#e8e8e8', '#c8102e');
+      label(c, 'RESCUE', x + w * 0.8, y + h * 0.22, 8, '#1f3a52');
+      [[0.12, 0.66], [0.6, 0.7], [0.66, 0.58], [0.24, 0.8], [0.44, 0.74]].forEach(([fx, fy]) => A.rrect(c, x + w * fx, y + h * fy, 9, 7, 2, '#ff7a1a'));
+      label(c, 'OFF MAHDIA', x + 30, y + 14, 8.5, '#1f3a52', 'left');
     },
 
     // 8 — a cracked coin with a falling price line
@@ -193,7 +198,7 @@ window.SCENES = (() => {
       A.person(c, x + w * 0.85, y + h * 0.8, 2.6, '#1d2b3a');
       const flags = [{ v: ['#002395', '#fff', '#ed2939'] }, { h: ['#c8102e', '#fff', '#012169'] }, { h: ['#fff', '#d4213d'] },
         { h: ['#0057b7', '#ffd700'] }, { h: ['#000', '#dd0000', '#ffce00'] }, { v: ['#009246', '#fff', '#ce2b37'] }];
-      flags.forEach((f, i) => A.flag(c, x + 8 + i * 25, y + 6, 18, 11, f, false));
+      flags.forEach((f, i) => A.flag(c, x + 28 + i * 22, y + 6, 17, 11, f, false));
     },
 
     // 13 — round table with ten small flags
@@ -215,12 +220,15 @@ window.SCENES = (() => {
       A.sky(c, x, y, w, h, '#cfe3ef', '#eef4f6');
       A.rect(c, x, y + h * 0.8, w, h * 0.2, '#9a9a8e');
       for (let i = 0; i < 4; i++) A.rect(c, x + 10 + i * 40, y + h * 0.89, 22, 2, '#e7e3c8');
-      A.plane(c, x + w * 0.62, y + h * 0.48, 9, '#e9edf1', -0.08);
-      A.rect(c, x + 12, y + 8, 42, 52, '#f6eccf');
-      label(c, 'WANTED', x + 33, y + 20, 9, '#7a1f12');
-      A.circle(c, x + 33, y + 32, 7, '#a5927a');
-      A.rect(c, x + 24, y + 40, 18, 10, '#a5927a');
-      label(c, 'INTERPOL', x + 33, y + 58, 6.5, '#7a1f12');
+      A.plane(c, x + w * 0.7, y + h * 0.46, 9, '#e9edf1', -0.08);
+      label(c, '777 → MAHAN AIR', x + w * 0.7, y + h * 0.18, 8, '#33506b');
+      const px = x + 30;
+      A.rect(c, px, y + 8, 44, 54, '#f6eccf');
+      c.strokeStyle = '#b9a77c'; c.lineWidth = 1; c.strokeRect(px + 0.5, y + 8.5, 43, 53);
+      label(c, 'WANTED', px + 22, y + 20, 9, '#7a1f12');
+      A.circle(c, px + 22, y + 32, 7, '#a5927a');
+      A.rect(c, px + 13, y + 40, 18, 10, '#a5927a');
+      label(c, 'INTERPOL', px + 22, y + 58, 6.5, '#7a1f12');
     },
 
     // 15 — crown over a robot head and a scroll of principles
